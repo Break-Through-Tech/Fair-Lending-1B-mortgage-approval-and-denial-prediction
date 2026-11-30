@@ -36,20 +36,20 @@ param_grid = {
   'max_features': ['sqrt']
 }
 
-# Define balanced and imbalanced model parameters
+# Define balanced and imbalanced model parameters, each with the feature set it trains and is evaluated on.
+# The protected model also sees sex, ethnicity and race columns, for comparison with the balanced model.
 model_specs = [
-  ('balanced', BALANCED_MODEL_PATH, "Balanced Model"),
-  ('balanced', BALANCED_PROTECTED_MODEL_PATH, "Balanced Protected Model"),
-  (None, IMBALANCED_MODEL_PATH, "Imbalanced Model"),
+  ('balanced', BALANCED_MODEL_PATH, "Balanced Model", X_train, X_test),
+  ('balanced', BALANCED_PROTECTED_MODEL_PATH, "Balanced Protected Model", X_train_protected, X_test_protected),
+  (None, IMBALANCED_MODEL_PATH, "Imbalanced Model", X_train, X_test),
 ]
 
 ############### Train Model ##############
-for class_weight_setting, model_path, model_label in model_specs:
+for class_weight_setting, model_path, model_label, X_train_model, X_test_model in model_specs:
   # Define model.
   model = RandomForestClassifier(
     random_state=42,
     class_weight=class_weight_setting,
-    n_jobs=-1
   )
 
   grid_search = GridSearchCV(
@@ -62,7 +62,7 @@ for class_weight_setting, model_path, model_label in model_specs:
   )
 
   print(f"Starting Grid Search: {model_label} ...")
-  grid_search.fit(X_train, y_train)
+  grid_search.fit(X_train_model, y_train)
 
   optimal_model = grid_search.best_estimator_
   print(f"Best hyperparameters for {model_label}: {grid_search.best_params_}")
@@ -72,8 +72,8 @@ for class_weight_setting, model_path, model_label in model_specs:
   print(f"Successfully saved model -> {model_path}")
 
   ############### Evaluate Model ##############
-  y_pred = optimal_model.predict(X_test)
-  y_pred_proba = optimal_model.predict_proba(X_test)[:, 1]
+  y_pred = optimal_model.predict(X_test_model)
+  y_pred_proba = optimal_model.predict_proba(X_test_model)[:, 1]
 
   print(f"\n--- {model_label} Evaluation Metrics ---")
   print(f"Accuracy:  {accuracy_score(y_test, y_pred):.4f}")
@@ -84,7 +84,7 @@ for class_weight_setting, model_path, model_label in model_specs:
   print(confusion_matrix(y_test, y_pred))
   print(classification_report(y_test, y_pred, target_names=['denied', 'approved']))
 
-  importances = pd.Series(optimal_model.feature_importances_, index=X_train.columns)
+  importances = pd.Series(optimal_model.feature_importances_, index=X_train_model.columns)
   print("\nTop 15 feature importances:")
   print(importances.sort_values(ascending=False).head(15).to_string())
   print("\n")
