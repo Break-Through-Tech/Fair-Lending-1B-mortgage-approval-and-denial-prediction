@@ -310,6 +310,7 @@ For each model, we compared **predicted denial rates by group** with the true de
 
 - **Find the proxies.** Train on different feature subsets to identify which features are acting as stand-ins for race.
 - **Mitigate bias.** Try reweighting training data, group-specific thresholds, or constraints that equalize error rates (equalized odds) across demographic groups, and measure the accuracy trade-off.
+- **Test the target definition.** We currently count preapproval denials (code 7) as denials. A preapproval is an earlier, property-free credit check, and approved preapprovals aren't recorded the same way. We'd re-run the pipeline with code 7 excluded, so every record is a decision on a full application, and compare how the metrics and fairness gaps change.
 - **Extend over time.** Apply the same pipeline to other HMDA years to see whether gaps are shrinking or growing.
 - **Study the regulations.** Dig into HMDA reporting rules and fair-lending standards to inform which fairness definition best fits lending.
 - **Add richer data** where available (e.g., debt-to-income and loan-to-value in post-2018 HMDA releases) to separate legitimate risk factors from disparities.
