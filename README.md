@@ -55,42 +55,32 @@ We built and compared five machine learning models that predict whether a 2015 N
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Break-Through-Tech/Fair-Lending-1B-mortgage-approval-and-denial-prediction.git
-   cd Fair-Lending-1B-mortgage-approval-and-denial-prediction
+    git clone https://github.com/Break-Through-Tech/Fair-Lending-1B-mortgage-approval-and-denial-prediction.git
+    cd Fair-Lending-1B-mortgage-approval-and-denial-prediction
    ```
-
 2. **Create a virtual environment and install dependencies** (Python 3.10+ recommended)
    ```bash
-   python -m venv venv
-   source venv/bin/activate        # Windows: venv\Scripts\activate
-   pip install -r requirements.txt
+    python -m venv venv
+    source venv/bin/activate        # Windows: venv\Scripts\activate
+    pip install -r requirements.txt
    ```
-   Main libraries: pandas, numpy, scikit-learn, xgboost, keras/torch, matplotlib, joblib, kagglehub. The notebooks also need Jupyter (`pip install jupyter`).
 
+    Main libraries: pandas, numpy, scikit-learn, xgboost, keras/torch, matplotlib, joblib, kagglehub. The notebooks also need Jupyter (`pip install jupyter`).
 3. **Download the data.** Get the [NY Home Mortgage dataset from Kaggle](https://www.kaggle.com/datasets/jboysen/ny-home-mortgage) (~355 MB CSV) and save it as:
    ```
-   data/ny_hmda_2015.csv
+    data/ny_hmda_2015.csv
    ```
-   The `data/` folder is git-ignored, so the raw file and every generated file stay on your machine.
 
-4. **Run the core pipeline.** This removes duplicates and constant columns, engineers features, and trains the Logistic Regression, Decision Tree, and XGBoost models:
+    The `data/` folder is git-ignored, so the raw file and every generated file stay on your machine.
+4. **Run the core pipeline.** This builds EDA charts, engineers features, trains all five models (including Random Forest and the neural network), and runs the fairness evaluation:
    ```bash
-   python main.py
+    python main.py
    ```
-
-5. **Train the remaining models**
+5. **Run the tests**
    ```bash
-   python scripts/random_forest_classifier_trainer.py
-   python scripts/neural_network_trainer.py
+    python -m pytest tests/
    ```
-
-6. **Run the fairness evaluation and tests**
-   ```bash
-   python scripts/fairness_eval.py
-   python -m pytest tests/
-   ```
-
-7. **Explore the analysis.** Open the notebooks in `notebooks/` (Jupyter, VS Code, or Google Colab) to reproduce the EDA, model comparison, and fairness charts.
+6. **Explore the analysis.** Open the notebooks in `notebooks/` (Jupyter, VS Code, or Google Colab) to reproduce the EDA, model comparison, and fairness charts.
 
 ---
 
@@ -101,15 +91,18 @@ We built and compared five machine learning models that predict whether a 2015 N
 **Objective.** This is a supervised binary classification problem: we predict whether a mortgage application is approved or denied, then use those models to measure where and how bias shows up in lending decisions.
 
 **Scope.**
+
 - 2015 Home Mortgage Disclosure Act (HMDA) data for New York State
 - One-to-four family homes only
 - Applications that received a final decision (approved or denied)
 
 **Goals.**
+
 1. Train the best-fitting model to predict loan approvals, with a target of AUC-ROC ≥ 0.80 on a held-out test set.
 2. Analyze model fairness and bias across identity groups (race, sex, ethnicity) by comparing each model's denial rates to the true rates in the data.
 
 **Motivation and relevance to AI4ALL.** AI4ALL is a national nonprofit that opens AI careers to historically excluded talent through education and mentorship. Its mission rests on the idea that AI systems built without diverse perspectives produce biased outcomes. Mortgage lending is a high-stakes domain where that bias is easy to see and explain. Our Challenge Advisor shared that the findings will likely be used for internal learning, teaching material, and presentations to funders and partners. In particular, the project helps AI4ALL:
+
 - Use a concrete bias and fairness analysis for discovery and policy conversations
 - Understand current approval thresholds and how they could inform standards for lending decisions
 - Show what goes wrong when AI/ML models are trained on historically biased data
@@ -156,7 +149,7 @@ After filtering, the data is **imbalanced: about 75% approved and 25% denied** (
 - **Narrowed the scope:**
   - Kept one-to-four family homes only. Multifamily loans (4,677 rows) have no income and follow different underwriting.
   - Removed applicants with race code 7 ("not applicable", 2,833 rows). These are non-person applicants such as companies, and we study individual borrowers.
-- **Removed leakage columns:** `denial_reason_*`, `rate_spread`, `purchaser_type`, and `hoepa_status`. These are only known after the decision; `hoepa_status`, for example, is set only on loans that were made.
+- **Removed leakage columns:** `denial_reason_`*, `rate_spread`, `purchaser_type`, and `hoepa_status`. These are only known after the decision; `hoepa_status`, for example, is set only on loans that were made.
 - **Simplified geography:** used one-hot `county_code` instead of `msamd`, dropped `hud_median_family_income` and the tract number, and kept `tract_to_msamd_income`. Counties sit inside metro areas, and the HUD income has one value per metro area, so these columns only repeated the geography and made the model's coefficients unstable.
 - **Encoded the lender:** there are 800+ lenders with very different approval rates, so one-hot encoding would be mostly empty. Instead, `respondent_id` became the **lender's smoothed approval rate** (target-encoded out-of-fold on the training split) plus a lender-frequency column.
 - **Handled outliers:** capped income, loan amount, and loan-to-income at the training split's 1st/99th percentiles (the raw data has top-coded values like 9999 and 99999), then log-transformed them.
@@ -180,9 +173,13 @@ After filtering, the data is **imbalanced: about 75% approved and 25% denied** (
 - **Location features can stand in for race.** Given the history of redlining, geography (county, census tract) and tract demographics can encode race even when race itself is removed.
 - **Leakage was the biggest early risk.** Several columns are only filled in after a decision is made. Including them gave unrealistically high scores, so they were removed before any modeling.
 
-<!-- TODO: Add 1–2 EDA charts exported from notebooks/Data Understanding.ipynb, e.g. class balance or income distribution before/after log transform:
 ![Class balance](docs/images/class_balance.png)
-*Caption explaining what the chart shows and why it matters.* -->
+
+*After filtering to approve/deny decisions, about three-quarters of applications are approved and one-quarter are denied. So, the accuracy alone is a weak metric.*
+
+![Applicant income distribution](docs/images/income_distribution.png)
+
+*Most applicants report income well below the top-coded extremes; we cap and log-transform income before modeling so a few very large values do not dominate.*
 
 ---
 
@@ -206,8 +203,8 @@ All models were trained and tested under identical conditions so their results a
 
 - **80/20 stratified train/test split:** 251,540 training and 62,885 test applications. Denials make up 25% of both splits.
 - **97 features** for every model (after one-hot encoding), with **no race, sex, or ethnicity**.
-- **`class_weight='balanced'`** to counter the 3:1 imbalance, so models don't simply learn to approve everyone.
-- **Hyperparameter tuning with `GridSearchCV`**: 5-fold cross-validation scored on F1. For example, the logistic regression baseline searched `C` from 0.1 to 100 (L2 penalty, `lbfgs` solver) and selected `C=1`. The neural network used a two-stage search.
+- `class_weight='balanced'` to counter the 3:1 imbalance, so models don't simply learn to approve everyone.
+- **Hyperparameter tuning with** `GridSearchCV`: 5-fold cross-validation scored on F1. For example, the logistic regression baseline searched `C` from 0.1 to 100 (L2 penalty, `lbfgs` solver) and selected `C=1`. The neural network used a two-stage search.
 - **Tools:** Python, scikit-learn, XGBoost, Keras/PyTorch, pandas, matplotlib, VS Code, Jupyter, and GitHub Projects for task tracking.
 
 ### Why balanced class weights matter
@@ -226,7 +223,8 @@ For each model, we compared **predicted denial rates by group** with the true de
 
 | File | What it does |
 |------|--------------|
-| `main.py` | Runs the core pipeline in order: duplicates → constant columns → feature engineering → Logistic Regression, Decision Tree, and XGBoost training. Stops with a clear error if any step fails. |
+| `main.py` | Runs the full pipeline: duplicates → EDA charts → feature engineering → all model trainers (including Random Forest and the neural network) → fairness evaluation. |
+| `scripts/eda_charts.py` | Writes simple EDA figures (class balance, income distribution) to `docs/images/` for the README |
 | `scripts/duplicate_handler.py` | Drops exact duplicate rows and the redundant text `*_name` columns |
 | `scripts/constant_column_handler.py` | Writes a copy of the data without constant columns (exploratory; later steps don't use it) |
 | `scripts/outlier_handler.py` | Outlier analysis helper |
@@ -290,17 +288,20 @@ For each model, we compared **predicted denial rates by group** with the true de
 ## 💬 Discussion and Reflection
 
 **What worked**
+
 - **Understanding the domain first.** Learning how mortgage decisions and HMDA codes work determined which columns to drop, how to define the label, and how to interpret results.
 - **A shared setup for every model** (same split, features, class weighting, and tuning) made performance and fairness comparisons apples-to-apples.
 - **Balanced class weights** raised the share of real denials caught from 40% to 67% for Random Forest without changing AUC.
 
 **What didn't work, and why**
+
 - **Accuracy was misleading.** Because of the 75/25 imbalance, a model can look strong just by approving almost everyone. The Neural Network's 81% accuracy comes mostly from under-predicting denials.
 - **Leakage inflated early results.** Several columns are filled in only after a decision is made. We had to find and remove them before trusting any metric.
 - **Missing underwriting data limited performance.** Without credit score, debt-to-income, or loan-to-value, AUC plateaued around 0.82 regardless of model complexity.
 - **"Fairness through unawareness" failed.** Dropping race did not remove racial disparities, because other features carry the same information.
 
 **Lessons learned**
+
 - **Bias and fairness are different things.** Bias is the measurable gap between groups. Fairness is a judgment about whether that gap is acceptable, and by what standard.
 - **Proxy discrimination is real.** Income, location, and lender choice can encode protected information, even when protected attributes are removed.
 
@@ -320,7 +321,7 @@ For each model, we compared **predicted denial rates by group** with the true de
 
 ## 📝 License
 
-This project is licensed under the [MIT License](https://opensource.org/licenses/MIT). <!-- TODO: confirm license choice with the team and add a LICENSE file to the repo root -->
+This project is licensed under the [MIT License](https://opensource.org/licenses/MIT). 
 
 ---
 
